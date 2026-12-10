@@ -1,6 +1,11 @@
-import React, { createContext, useState, useContext, useEffect } from 'react';
+import React, { createContext, useContext, useEffect } from 'react';
 import { useTaskContext } from './TaskContext';
 import { DataHydrationService } from '../common/utils/DataHydrationService';
+import { usePersistentState } from '../common/hooks/usePersistentState';
+import { STORAGE_KEYS } from '../common/utils/storage';
+
+const isStringArray = (value) =>
+  Array.isArray(value) && value.every((tag) => typeof tag === 'string');
 
 // Create the tag context
 const TagContext = createContext();
@@ -10,12 +15,14 @@ export const useTagContext = () => useContext(TagContext);
 
 // Tag provider component
 export const TagProvider = ({ children }) => {
-  const [tags, setTags] = useState(() => {
-    // Initialize with hydrated data if should hydrate
-    return DataHydrationService.shouldHydrate() 
-      ? DataHydrationService.getInitialTags() 
-      : [];
-  });
+  // Saved tags (localStorage) win; otherwise use sample data or start empty
+  const [tags, setTags] = usePersistentState(
+    STORAGE_KEYS.tags,
+    () => (DataHydrationService.shouldHydrate()
+      ? DataHydrationService.getInitialTags()
+      : []),
+    { validate: isStringArray }
+  );
   const { tasks } = useTaskContext();
 
   // Extract and collect all unique tags from tasks when tasks change

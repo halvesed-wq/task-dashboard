@@ -9,6 +9,8 @@ expect.extend(matchers);
 // Clean up after each test
 afterEach(() => {
   cleanup();
+  // Contexts persist to localStorage; keep tests isolated
+  window.localStorage.clear();
 });
 
 // Mock framer-motion to avoid animation-related test issues

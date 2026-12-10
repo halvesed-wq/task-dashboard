@@ -1,5 +1,25 @@
-import React, { createContext, useState, useContext } from 'react';
+import React, { createContext, useContext } from 'react';
 import { DataHydrationService } from '../common/utils/DataHydrationService';
+import { usePersistentState } from '../common/hooks/usePersistentState';
+import { STORAGE_KEYS } from '../common/utils/storage';
+
+const DEFAULT_LIST = { id: 'default', title: 'All Tasks', filters: [] };
+
+const isTaskListArray = (value) =>
+  Array.isArray(value) &&
+  value.every(
+    (list) =>
+      list &&
+      typeof list === 'object' &&
+      typeof list.id === 'string' &&
+      Array.isArray(list.filters)
+  );
+
+// The default list can't be deleted, so make sure it always exists
+const ensureDefaultList = (lists) =>
+  lists.some((list) => list.id === DEFAULT_LIST.id)
+    ? lists
+    : [DEFAULT_LIST, ...lists];
 
 // Create the list context
 const ListContext = createContext();
@@ -9,12 +29,14 @@ export const useListContext = () => useContext(ListContext);
 
 // List provider component
 export const ListProvider = ({ children }) => {
-  const [taskLists, setTaskLists] = useState(() => {
-    // Initialize with hydrated data if should hydrate
-    return DataHydrationService.shouldHydrate() 
-      ? DataHydrationService.getInitialTaskLists() 
-      : [{ id: 'default', title: 'All Tasks', filters: [] }];
-  });
+  // Saved lists (localStorage) win; otherwise use sample data or the default list
+  const [taskLists, setTaskLists] = usePersistentState(
+    STORAGE_KEYS.taskLists,
+    () => (DataHydrationService.shouldHydrate()
+      ? DataHydrationService.getInitialTaskLists()
+      : [DEFAULT_LIST]),
+    { validate: isTaskListArray, normalize: ensureDefaultList }
+  );
 
   const addTaskList = () => {
     const newList = {

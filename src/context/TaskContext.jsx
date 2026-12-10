@@ -1,5 +1,11 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import { DataHydrationService } from '../common/utils/DataHydrationService';
+import { usePersistentState } from '../common/hooks/usePersistentState';
+import { STORAGE_KEYS } from '../common/utils/storage';
+
+const isTaskArray = (value) =>
+  Array.isArray(value) &&
+  value.every((task) => task && typeof task === 'object' && 'id' in task);
 
 // Create the task context
 const TaskContext = createContext();
@@ -9,12 +15,14 @@ export const useTaskContext = () => useContext(TaskContext);
 
 // Task provider component
 export const TaskProvider = ({ children }) => {
-  const [tasks, setTasks] = useState(() => {
-    // Initialize with hydrated data if should hydrate
-    return DataHydrationService.shouldHydrate() 
-      ? DataHydrationService.getInitialTasks() 
-      : [];
-  });
+  // Saved tasks (localStorage) win; otherwise use sample data or start empty
+  const [tasks, setTasks] = usePersistentState(
+    STORAGE_KEYS.tasks,
+    () => (DataHydrationService.shouldHydrate()
+      ? DataHydrationService.getInitialTasks()
+      : []),
+    { validate: isTaskArray }
+  );
   const [stats, setStats] = useState({ total: 0, completed: 0, remaining: 0 });
 
   useEffect(() => {
